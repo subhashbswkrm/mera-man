@@ -1,0 +1,90 @@
+PERFORMANCE OPTIMIZATIONS:
+  1. All images: Next.js <Image> with proper width/height/sizes
+  2. Font loading: next/font with preload
+  3. Code splitting: dynamic imports for heavy components:
+       const ThreeScene = dynamic(() => import('./ThreeScene'), 
+                                  { ssr: false })
+  4. React Query: staleTime 5min for product data, 1min for cart/profile
+  5. Supabase: use select() to fetch only needed columns
+  6. Implement ISR for category pages: revalidate: 3600
+  7. Static generation for: /about, /gallery (with revalidation)
+  8. Prefetch: <Link prefetch> on critical navigation links
+  9. Bundle analysis: @next/bundle-analyzer in CI
+
+SEO:
+  generateMetadata() for every dynamic page:
+  - /events/[category]: title="{Category} Decoration Packages | {Brand}"
+                         description from category.description
+                         og:image from category.cover_image_url
+  - /product/[id]: title="{Product Name} | {Category} | {Brand}"
+  
+  - /sitemap.xml: auto-generated using next-sitemap
+    Include all category slugs and product IDs
+  - /robots.txt: allow all except /admin/*
+  - Structured data (JSON-LD):
+    Product schema on product pages (with real aggregateRating 
+    ONLY if reviews exist)
+    LocalBusiness schema on homepage and about page
+
+VERCEL DEPLOYMENT:
+  vercel.json:
+  {
+    "framework": "nextjs",
+    "regions": ["bom1"],   // Mumbai for India
+    "functions": {
+      "app/api/**": { "maxDuration": 30 }
+    },
+    "headers": [
+      {
+        "source": "/api/(.*)",
+        "headers": [
+          { "key": "X-Frame-Options", "value": "DENY" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" }
+        ]
+      }
+    ]
+  }
+
+  Environment variables to configure in Vercel Dashboard:
+  NEXTAUTH_URL=[yourdomain.vercel.app](https://yourdomain.vercel.app)
+  NEXTAUTH_SECRET=<generate with: openssl rand -base64 32>
+  GOOGLE_CLIENT_ID=
+  GOOGLE_CLIENT_SECRET=
+  NEXT_PUBLIC_SUPABASE_URL=
+  NEXT_PUBLIC_SUPABASE_ANON_KEY=
+  SUPABASE_SERVICE_ROLE_KEY=
+  RAZORPAY_KEY_ID=
+  RAZORPAY_KEY_SECRET=
+  NEXT_PUBLIC_RAZORPAY_KEY_ID=
+  TWILIO_ACCOUNT_SID=
+  TWILIO_AUTH_TOKEN=
+  TWILIO_VERIFY_SERVICE_SID=
+  RESEND_API_KEY=
+  UPSTASH_REDIS_REST_URL=
+  UPSTASH_REDIS_REST_TOKEN=
+  NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=
+
+  CI/CD: Connect GitHub repo to Vercel for automatic deployments.
+  Preview deployments on every PR.
+  Production deployment on merge to main.
+
+ERROR HANDLING:
+  - Global error boundary (error.tsx in app root)
+  - Not found page (not-found.tsx)
+  - Loading states (loading.tsx) for all route segments
+  - API routes: consistent error response format:
+    { error: string, code: string, status: number }
+  - Client: React Query error states + Toast notifications
+  - Never expose stack traces or internal errors to client
+
+SECURITY CHECKLIST:
+  ✅ All API routes validate session before DB operations
+  ✅ User can only access their own data (RLS + server-side check)
+  ✅ Prices always verified server-side before order creation
+  ✅ Razorpay webhook signature verified before order confirmation  
+  ✅ File uploads: validate MIME type, max size 5MB, scan for malicious files
+  ✅ Input sanitization on all user-submitted text fields
+  ✅ Rate limiting on auth, search, contact, and payment endpoints
+  ✅ CORS configured to allow only your domain
+  ✅ Content Security Policy headers configured
+  ✅ Admin routes protected by role check + middleware

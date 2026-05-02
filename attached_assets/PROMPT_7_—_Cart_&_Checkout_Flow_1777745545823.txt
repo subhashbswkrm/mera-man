@@ -1,0 +1,152 @@
+Build a complete cart and checkout system that mirrors Flipkart/Amazon's 
+order flow precisely.
+
+════════════════════════════
+CART PAGE (/cart)
+════════════════════════════
+Layout: two columns
+  Left (70%): Cart Items list
+  Right (30%): Order Summary (sticky)
+
+CART ITEM (CartItem.tsx):
+┌──────────────────────────────────────────────┐
+│ [Image 80x80] │ Product Name                 │
+│               │ Category badge               │
+│               │ Event Date: [date picker]    │
+│               │ Address: [address selector]  │
+│               │ Custom Notes: [text]         │
+│               │                              │
+│               │ ₹2,999    [−][2][+]   🗑️    │
+└──────────────────────────────────────────────┘
+
+- Quantity stepper: [−] decrements (min 1), [+] increments
+  Updates Zustand store + API (debounced 500ms)
+- Remove (🗑️) button: removes from store + API
+  Show undo snackbar for 5 seconds
+- Event Date is required; shows error if not set before checkout
+- Address selector: dropdown of saved addresses OR text input
+
+ORDER SUMMARY (sticky):
+  Price Details
+  ─────────────────
+  Price (2 items)       ₹5,998
+  Discount              − ₹1,500
+  Coupon Discount       − ₹300   (if applied)
+  ─────────────────
+  Total Amount          ₹4,198
+  ─────────────────
+  You save ₹1,800 on this order 🎉
+
+  [Coupon Code Input] [Apply]
+  - Validate coupon against /api/coupons/validate
+  - Show success/error feedback
+  - Applied coupon shows green checkmark + discount line
+
+  [Proceed to Checkout] button (disabled if cart empty)
+
+Empty cart state: illustration + "Your cart is empty" + [Browse Events] button
+
+════════════════════════════
+CHECKOUT PAGE (/checkout)
+════════════════════════════
+Multi-step flow (progress indicator at top showing steps):
+
+STEP 1: DELIVERY DETAILS
+  - Address section:
+    IF logged in:
+      List saved addresses as selectable cards
+      [+ Add New Address] expands an inline form
+      Selected address highlighted with a colored border
+    IF not logged in:
+      Full address form (name, phone, address, city, state, pincode)
+  
+  - Event date confirmation (pre-filled from cart, editable)
+  - Special instructions textarea
+  - [Continue] button validates form with Zod before proceeding
+
+STEP 2: ORDER REVIEW
+  - List all cart items (read-only, with images)
+  - Selected address display
+  - Price breakdown (same as cart summary)
+  - [Edit Cart] link → back to /cart
+  - [Continue to Payment] button
+
+STEP 3: PAYMENT
+  Razorpay Integration:
+  
+  a) Create order on backend:
+     POST /api/orders/create
+     Body: { cartItems, addressId, couponCode, specialInstructions }
+     Server validates:
+       - All products are still available (re-check stock)
+       - Prices match DB (never trust client-sent prices)
+       - Coupon is still valid
+     Creates order record in DB (status: 'pending', payment_status: 'unpaid')
+     Creates Razorpay order via Razorpay API
+     Returns: { orderId, razorpayOrderId, amount, currency }
+
+  b) Open Razorpay checkout modal on client:
+     razorpay.open({
+       key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+       amount,
+       currency: 'INR',
+       name: 'Your Brand Name',
+       description: 'Event Decoration Booking',
+       order_id: razorpayOrderId,
+       prefill: { name, email, contact },
+       theme: { color: '#primaryColor' }
+     })
+
+  c) On payment success (razorpay.on('payment.success')):
+     POST /api/orders/verify-payment
+     Body: { razorpayOrderId, razorpayPaymentId, razorpaySignature }
+     Server:
+       - Verifies HMAC signature: 
+         crypto.createHmac('sha256', secret)
+           .update(orderId + '|' + paymentId).digest('hex')
+         Must match razorpaySignature
+       - IF valid: 
+           UPDATE orders SET status='confirmed', payment_status='paid',
+             razorpay_payment_id=?, updated_at=NOW()
+           DELETE FROM cart_items WHERE user_id=?
+           INSERT INTO order_tracking (order_id, status, message)
+             VALUES (?, 'confirmed', 'Order confirmed and payment received')
+           INSERT INTO notifications (user_id, title, body, type, link)
+             VALUES (?, 'Order Confirmed!', 
+                     'Your booking #{order_number} is confirmed.',
+                     'order', '/profile/orders/{id}')
+           Send confirmation email via Resend
+           Send SMS via Twilio
+       - IF invalid: return 400 (payment fraud protection)
+     Redirect to /checkout/success?orderId={id}
+
+  d) On payment failure:
+     UPDATE orders SET payment_status='failed'
+     Show error message with retry option
+
+Payment methods shown in Razorpay modal:
+  - UPI (PhonePe, GPay, Paytm, BHIM)
+  - Credit/Debit Cards
+  - Net Banking
+  - Wallets
+
+STEP 4: SUCCESS PAGE (/checkout/success)
+  - Animated success illustration (Lottie animation or Framer Motion)
+  - "Booking Confirmed! 🎉"
+  - Order number: #EVT-2024-001234
+  - Summary of what was booked
+  - Estimated confirmation: "Our team will contact you within 2 hours"
+  - [View Order Details] → /profile/orders/{orderId}
+  - [Continue Shopping] → /
+  - Confetti animation (canvas-confetti library)
+
+════════════════════════════
+ORDER CANCELLATION:
+════════════════════════════
+  - Users can cancel orders with status 'pending' or 'confirmed' 
+    from /profile/orders/{id}
+  - PUT /api/orders/{id}/cancel
+  - Server validates: order belongs to user + status is cancellable
+  - UPDATE status='cancelled'
+  - Initiate Razorpay refund if payment_status='paid'
+  - Send cancellation notification + email

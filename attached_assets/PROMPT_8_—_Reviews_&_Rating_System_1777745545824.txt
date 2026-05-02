@@ -1,0 +1,94 @@
+Build a review system where ratings are 100% authentic — never fabricated.
+
+BUSINESS RULES (enforced at database + API level):
+1. A user can only leave a review for a product they have PURCHASED
+2. The order must have status = 'completed'
+3. One review per order item (not per product globally — allows reviewing 
+   same product from different orders)
+4. Reviews cannot be edited after 48 hours
+5. is_verified_purchase is set to TRUE by the server (never by client)
+
+DISPLAY RULES (enforced at component level):
+- NEVER show stars, ratings, or review counts unless reviews exist
+- NEVER show average ratings unless reviews exist
+- NEVER show placeholder text like "No reviews yet" with star visuals
+- If reviews exist: show accurate aggregated data
+- If no reviews: the entire rating UI block is absent (null return)
+
+REVIEW DISPLAY (ReviewSection.tsx — shown on product detail page):
+
+IF reviews.length === 0:
+  Return null (render nothing; no empty state with fake stars)
+
+IF reviews.length > 0:
+  ┌─────────────────────────────────────────┐
+  │ Customer Reviews                        │
+  │                                         │
+  │  4.3 ★★★★☆  based on 47 reviews        │
+  │                                         │
+  │  Rating breakdown:                      │
+  │  5★ ████████████░░░░  31 (66%)         │
+  │  4★ ████░░░░░░░░░░░░   9 (19%)         │
+  │  3★ ██░░░░░░░░░░░░░░   5 (11%)         │
+  │  2★ ░░░░░░░░░░░░░░░░   1 (2%)          │
+  │  1★ ░░░░░░░░░░░░░░░░   1 (2%)          │
+  └─────────────────────────────────────────┘
+
+  Individual review cards (sorted by most recent):
+  ┌─────────────────────────────────────────┐
+  │ [Avatar] Priya S.          ★★★★★       │
+  │          Verified Purchase  May 2, 2025 │
+  │                                         │
+  │ "Absolutely stunning decoration! The    │
+  │  team was professional and on time."    │
+  │                                         │
+  │ [Photo1] [Photo2]  (if review has imgs) │
+  │                                         │
+  │ 12 people found this helpful  [👍]      │
+  └─────────────────────────────────────────┘
+
+  Pagination: 5 reviews per page (client-side)
+  Sort: Most Recent | Most Helpful | Highest Rated | Lowest Rated
+
+WRITE A REVIEW (only visible to eligible users):
+  Check on page load:
+  GET /api/reviews/eligibility?productId={id}
+  Server checks:
+    - User is logged in
+    - User has a completed order containing this product
+    - User has not already reviewed this product for this order
+
+  IF eligible: show "Write a Review" button that expands a form:
+    - Star rating selector (1–5, required)
+    - Title (text input, max 100 chars)
+    - Review body (textarea, min 20 chars, max 1000 chars)
+    - Photo upload (up to 5 images, stored in Supabase Storage)
+    - [Submit Review] button
+
+  Submission:
+    POST /api/reviews
+    Server:
+      - Re-verify eligibility (don't trust client)
+      - Set is_verified_purchase = TRUE
+      - Insert review
+      - Do NOT auto-approve: set status = 'published' 
+        (for now; add moderation queue later if needed)
+    
+  IF not eligible (not purchased): show nothing (no teaser to review)
+  IF already reviewed: show "You've reviewed this product" with edit option
+    (edit allowed within 48 hours of submission)
+
+STAR COMPONENT:
+  type StarRatingProps = {
+    rating: number | null
+    count?: number
+    size?: 'sm' | 'md' | 'lg'
+    showCount?: boolean
+  }
+  
+  If rating is null or undefined → return null
+  If rating is a number → render filled, half, empty stars
+    Full star:  rating >= i
+    Half star:  rating >= i - 0.5
+    Empty star: rating < i - 0.5
+  Accessible: aria-label="Rating: {rating} out of 5 stars, {count} reviews"

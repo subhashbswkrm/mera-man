@@ -1,0 +1,193 @@
+Design and implement the following PostgreSQL schema in Supabase.
+Enable Row Level Security (RLS) on all user-specific tables.
+Use UUIDs as primary keys throughout.
+
+-- USERS (extends Supabase auth.users)
+CREATE TABLE public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT,
+  phone TEXT UNIQUE,
+  avatar_url TEXT,
+  email TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ADDRESSES
+CREATE TABLE public.addresses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  label TEXT,              -- e.g. "Home", "Office"
+  full_address TEXT NOT NULL,
+  city TEXT NOT NULL,
+  state TEXT NOT NULL,
+  pincode TEXT NOT NULL,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- EVENT CATEGORIES
+CREATE TABLE public.event_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,   -- e.g. "birthdays", "wedding-ceremony"
+  name TEXT NOT NULL,
+  description TEXT,
+  cover_image_url TEXT,
+  display_order INTEGER,
+  is_active BOOLEAN DEFAULT TRUE
+);
+
+-- PRODUCTS (decoration packages per event)
+CREATE TABLE public.products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id UUID REFERENCES public.event_categories(id),
+  name TEXT NOT NULL,
+  description TEXT,
+  short_description TEXT,
+  price NUMERIC(10,2) NOT NULL,
+  discounted_price NUMERIC(10,2),
+  images TEXT[],           -- array of storage URLs
+  tags TEXT[],
+  includes TEXT[],         -- what's included in the package
+  duration_hours INTEGER,  -- setup + event duration
+  is_available BOOLEAN DEFAULT TRUE,
+  stock_count INTEGER DEFAULT 99,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- REVIEWS (only from verified purchasers)
+CREATE TABLE public.reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id UUID REFERENCES public.products(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  order_id UUID,           -- must reference a real completed order
+  rating INTEGER CHECK (rating >= 1 AND rating <= 5),
+  title TEXT,
+  body TEXT,
+  images TEXT[],
+  is_verified_purchase BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(product_id, user_id, order_id)   -- one review per order item
+);
+
+-- CART (persistent, synced to user account)
+CREATE TABLE public.cart_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES public.products(id) ON DELETE CASCADE,
+  quantity INTEGER DEFAULT 1,
+  event_date DATE,
+  event_address_id UUID REFERENCES public.addresses(id),
+  custom_notes TEXT,
+  added_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, product_id)
+);
+
+-- WISHLIST
+CREATE TABLE public.wishlist_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES public.products(id) ON DELETE CASCADE,
+  added_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, product_id)
+);
+
+-- ORDERS
+CREATE TABLE public.orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_number TEXT UNIQUE NOT NULL,  -- human-readable, e.g. EVT-2024-001234
+  user_id UUID REFERENCES public.profiles(id),
+  address_id UUID REFERENCES public.addresses(id),
+  subtotal NUMERIC(10,2) NOT NULL,
+  discount NUMERIC(10,2) DEFAULT 0,
+  taxes NUMERIC(10,2) DEFAULT 0,
+  total NUMERIC(10,2) NOT NULL,
+  status TEXT DEFAULT 'pending'
+    CHECK (status IN ('pending','confirmed','in_progress',
+                      'completed','cancelled','refunded')),
+  payment_status TEXT DEFAULT 'unpaid'
+    CHECK (payment_status IN ('unpaid','paid','refunded','failed')),
+  payment_method TEXT,
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  event_date DATE,
+  special_instructions TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ORDER ITEMS
+CREATE TABLE public.order_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES public.products(id),
+  product_name TEXT NOT NULL,    -- snapshot at time of order
+  product_image TEXT,
+  unit_price NUMERIC(10,2) NOT NULL,
+  quantity INTEGER NOT NULL,
+  subtotal NUMERIC(10,2) NOT NULL
+);
+
+-- ORDER TRACKING
+CREATE TABLE public.order_tracking (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  message TEXT,
+  updated_by TEXT,         -- 'system' or admin user id
+  timestamp TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- NOTIFICATIONS
+CREATE TABLE public.notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  type TEXT CHECK (type IN ('order','promo','system','review')),
+  is_read BOOLEAN DEFAULT FALSE,
+  link TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- COUPONS
+CREATE TABLE public.coupons (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT UNIQUE NOT NULL,
+  discount_type TEXT CHECK (discount_type IN ('percentage','fixed')),
+  discount_value NUMERIC(10,2) NOT NULL,
+  min_order_amount NUMERIC(10,2) DEFAULT 0,
+  max_uses INTEGER,
+  used_count INTEGER DEFAULT 0,
+  valid_from TIMESTAMPTZ,
+  valid_until TIMESTAMPTZ,
+  is_active BOOLEAN DEFAULT TRUE
+);
+
+-- GALLERY
+CREATE TABLE public.gallery_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id UUID REFERENCES public.event_categories(id),
+  image_url TEXT NOT NULL,
+  caption TEXT,
+  display_order INTEGER,
+  is_featured BOOLEAN DEFAULT FALSE
+);
+
+-- RLS POLICIES:
+-- profiles: users can only SELECT/UPDATE their own row
+-- addresses: users can only CRUD their own addresses
+-- cart_items: users can only CRUD their own cart
+-- wishlist_items: users can only CRUD their own wishlist
+-- orders: users can only SELECT their own orders
+-- notifications: users can only SELECT/UPDATE their own notifications
+-- reviews: INSERT only if is_verified_purchase = true (checked via function)
+-- products, event_categories, gallery_items: public SELECT
+-- All write operations for admin-only tables go through service role API routes
+
+Create database functions:
+- get_product_rating(product_id) → returns avg rating + count 
+  ONLY if at least one review exists; returns NULL otherwise
+- auto-generate order_number on INSERT using a sequence
+- update updated_at trigger on profiles and orders
+- auto-create profile row on auth.users INSERT (trigger)

@@ -1,0 +1,102 @@
+Create a Next.js 14 App Router project using TypeScript with the following 
+directory structure:
+
+/app
+  /layout.tsx              ← Root layout with fixed Header + Footer
+  /page.tsx                ← Home page (default landing)
+  /events/[category]/page.tsx   ← Dynamic event category pages
+  /product/[id]/page.tsx   ← Individual product/package detail page
+  /gallery/page.tsx
+  /contact/page.tsx
+  /about/page.tsx
+  /auth/login/page.tsx
+  /auth/signup/page.tsx
+  /profile/page.tsx
+  /profile/orders/page.tsx
+  /profile/wishlist/page.tsx
+  /profile/addresses/page.tsx
+  /profile/notifications/page.tsx
+  /cart/page.tsx
+  /checkout/page.tsx
+  /checkout/success/page.tsx
+  /search/page.tsx
+
+/components
+  /layout
+    Header.tsx
+    Footer.tsx
+    MobileNav.tsx
+  /home
+    HeroSection.tsx
+    EventCategoriesGrid.tsx
+    FeaturedPackages.tsx
+    TestimonialsCarousel.tsx
+    StatsCounter.tsx
+  /events
+    ProductCard.tsx
+    ProductGrid.tsx
+    FilterSidebar.tsx
+    SortDropdown.tsx
+    RatingStars.tsx       ← Only renders if rating data exists
+    PriceDisplay.tsx
+  /product
+    ProductGallery.tsx
+    PackageDetails.tsx
+    ReviewSection.tsx
+    AddToCartButton.tsx
+    WishlistButton.tsx
+  /cart
+    CartItem.tsx
+    OrderSummary.tsx
+    CouponInput.tsx
+  /checkout
+    AddressForm.tsx
+    PaymentSection.tsx
+    OrderConfirmation.tsx
+  /auth
+    GoogleSignInButton.tsx
+    PhoneOTPForm.tsx
+  /profile
+    ProfileInfo.tsx
+    OrderCard.tsx
+    WishlistGrid.tsx
+    AddressCard.tsx
+    NotificationItem.tsx
+  /ui
+    SearchBar.tsx
+    Dropdown.tsx
+    Modal.tsx
+    Toast.tsx
+    Skeleton.tsx
+    Badge.tsx
+    Breadcrumb.tsx
+
+/lib
+  supabase.ts             ← Supabase client (server + browser)
+  auth.ts                 ← NextAuth config
+  razorpay.ts             ← Payment utilities
+  search.ts               ← Search logic
+  validations.ts          ← Zod schemas
+
+/hooks
+  useCart.ts
+  useWishlist.ts
+  useAuth.ts
+  useSearch.ts
+
+/types
+  index.ts                ← All TypeScript interfaces
+
+/constants
+  eventCategories.ts
+  routes.ts
+
+Configure:
+- Tailwind CSS with a custom design system (colors, fonts, spacing)
+- Framer Motion for all page transitions and micro-animations
+- React Three Fiber + Drei for 3D hero elements
+- next-themes for light/dark mode
+- Zustand for global state (cart, wishlist, UI state)
+- React Query (TanStack Query) for server state and caching
+- React Hook Form + Zod for all form validation
+- All environment variables documented in .env.example

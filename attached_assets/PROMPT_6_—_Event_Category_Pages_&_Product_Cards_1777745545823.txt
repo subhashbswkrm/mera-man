@@ -1,0 +1,140 @@
+Build the dynamic event category page: app/events/[category]/page.tsx
+
+This is a Server Component that fetches data based on the slug parameter.
+
+SERVER-SIDE DATA FETCHING:
+const category = await supabase
+  .from('event_categories')
+  .select('*')
+  .eq('slug', params.category)
+  .single()
+
+const products = await supabase
+  .from('products')
+  .select('*, reviews(rating)')   ← join reviews for rating aggregation
+  .eq('category_id', category.id)
+  .eq('is_available', true)
+  .order('created_at', { ascending: false })
+
+If category not found: return notFound() (renders 404 page).
+
+PAGE LAYOUT:
+┌────────────────────────────────────────┐
+│ Breadcrumb: Home > Events > {Category} │
+├──────────────────┬─────────────────────┤
+│                  │                     │
+│  FILTER SIDEBAR  │   PRODUCT GRID      │
+│  (250px fixed)   │   (remaining width) │
+│                  │                     │
+└──────────────────┴─────────────────────┘
+
+FILTER SIDEBAR (FilterSidebar.tsx):
+- Price Range: dual-handle range slider (min: 0, max: 50000, step: 500)
+  Display: "₹{min} – ₹{max}"
+- Sort By: dropdown
+  Options: Newest First | Price: Low to High | Price: High to Low | 
+           Most Popular | Top Rated (only shows if reviews exist)
+- Rating Filter: show only if at least one reviewed product exists in category
+  Checkboxes: 4★ & above | 3★ & above
+- Tags: chips/pills for each unique tag found in the category's products
+  (dynamically generated from DB, not hardcoded)
+- "Clear All Filters" button
+- Filters are applied client-side via URL search params 
+  (?sort=price_asc&minPrice=1000&maxPrice=5000&rating=4)
+  so results are shareable/bookmarkable
+
+On mobile: filter sidebar becomes a bottom sheet / drawer 
+triggered by a "Filter & Sort" button above the grid.
+
+PRODUCT GRID (ProductGrid.tsx):
+- CSS Grid: 3 columns desktop, 2 tablet, 1 mobile (or 2 with small cards)
+- Shows "X packages found" count above the grid
+- Pagination: 12 products per page (URL param: ?page=2)
+  OR infinite scroll (preferred; use Intersection Observer)
+
+═══════════════════════════════════════════
+PRODUCT CARD (ProductCard.tsx)  
+Mirrors Flipkart/Amazon card design exactly:
+═══════════════════════════════════════════
+
+┌─────────────────────────────┐
+│  [Wishlist Heart Icon]  top-right │
+│                             │
+│   PRODUCT IMAGE (4:3)       │
+│   (image carousel on hover  │
+│    if multiple images)      │
+│                             │
+├─────────────────────────────┤
+│ Category Badge              │
+│ Product Name (2-line clamp) │
+│                             │
+│ ★★★★☆  (4.2)  124 ratings  │  ← ONLY rendered if reviews.length > 0
+│                             │   ← If no reviews: this line is ABSENT
+│                             │
+│ ₹2,999  ~~₹4,500~~  33% off│  ← show original only if discounted_price set
+│                             │
+│ Includes: 🎈 🌸 🕯️ (icons) │
+│                             │
+│ [Add to Cart]  [Book Now]   │
+└─────────────────────────────┘
+
+Rating implementation (CRITICAL — no fake data):
+- Compute per-product: 
+  avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+  count = reviews.length
+- If count === 0: render nothing (no empty stars, no "0 ratings")
+- If count > 0: render filled/half/empty stars based on avgRating,
+  display avgRating toFixed(1), and "({count} ratings)"
+- Star component accepts: rating (number | null), count (number)
+  If rating is null → return null (render nothing)
+
+Wishlist Heart Icon:
+- If logged in: toggle filled/outline on click → 
+  optimistic UI update + API call to /api/wishlist (POST or DELETE)
+- If not logged in: clicking opens login modal
+
+Add to Cart button:
+- First click: add to cart (Zustand store + API call if logged in)
+- Button transforms to a quantity stepper [−] [1] [+] after adding
+- If not logged in: add to local cart (localStorage), sync on login
+
+Book Now button:
+- Navigates to /product/{id} for full details before checkout
+
+Product image:
+- Use Next.js <Image> with proper sizes and priority for above-fold items
+- Lazy load all others
+- Placeholder: blur hash or branded skeleton
+
+PRODUCT DETAIL PAGE (app/product/[id]/page.tsx):
+Mirrors Amazon product page:
+
+LEFT: Image gallery
+  - Main large image
+  - Thumbnail strip below (click to change main)
+  - Zoom on hover (CSS transform)
+  - Lightbox on click
+
+RIGHT: Product info
+  - Breadcrumb
+  - Product name (h1)
+  - Rating summary (ONLY if reviews exist — same rule as card)
+  - Price block: discounted price (large) + original (strikethrough) + savings badge
+  - Short description
+  - "What's Included" section: bulleted list from product.includes[]
+  - Event Date picker (react-day-picker, disables past dates)
+  - Address selector: 
+    IF logged in: dropdown of saved addresses + "Add New Address"
+    IF not logged in: text input (saved on order)
+  - Custom Notes textarea (optional)
+  - [Add to Cart] button → same logic as card
+  - [Book Now] button → adds to cart + navigates to /checkout
+  - Wishlist button: "♡ Save for Later"
+  - Delivery/service info strip: 
+    "🗓️ Available 7 days a week | 🛡️ Verified Decorators | 💬 24/7 Support"
+
+BELOW THE FOLD:
+  - Full description (rich text / markdown rendered)
+  - "What's Included" detailed breakdown
+  - Reviews Section (see Prompt 8)
+  - "More from {category}" horizontal scroll (same ProductCard)

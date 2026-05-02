@@ -1,0 +1,66 @@
+GALLERY PAGE (/gallery):
+  Fetch: SELECT gi.*, ec.name as category_name 
+         FROM gallery_items gi
+         LEFT JOIN event_categories ec ON gi.category_id = ec.id
+         ORDER BY gi.display_order
+
+  Layout: Masonry grid (CSS columns or Masonry.js)
+  
+  Filter bar above grid: category chips
+    [All] [Birthdays] [Wedding] [Anniversary] ... (all categories)
+    Clicking a chip filters the grid (client-side, no page reload)
+    Active chip: filled/highlighted style
+  
+  Each image:
+    - On hover: smooth overlay with category name + a zoom icon
+    - On click: opens full-screen lightbox
+      Lightbox: navigation arrows, keyboard support, 
+                swipe on mobile, category label, close button
+  
+  Loading: show skeleton grid while images load
+  If gallery_items table is empty: 
+    "Gallery coming soon — check back after our first events!"
+    Do NOT show stock photos or placeholder images.
+
+CONTACT PAGE (/contact):
+  Left column (40%): Contact Information
+    - Address: your real business address
+    - Phone: your real business phone
+    - Email: your real business email
+    - Business hours
+    - Embedded Google Map (using Google Maps Embed API)
+    - Social media links
+
+  Right column (60%): Contact Form
+    Fields:
+      - Full Name (required)
+      - Email (required, validated)
+      - Phone (optional)
+      - Event Type (dropdown, all 15 categories + "Other")
+      - Event Date (date picker, future dates only)
+      - Budget Range (dropdown: Under ₹5k / ₹5k-₹15k / ₹15k-₹30k / ₹30k+)
+      - Message (textarea, required, min 20 chars)
+      - [Send Message] button
+    
+    Submission:
+      POST /api/contact
+      Server:
+        - Validate all fields with Zod
+        - Rate limit: 3 submissions per IP per hour (Upstash Redis)
+        - Send email to business via Resend
+        - Send auto-reply to user confirming receipt
+        - Optionally: store in a contact_submissions table
+      
+      Success: inline success message (don't redirect)
+      Error: inline field-level errors
+
+ABOUT PAGE (/about):
+  Section 1: Hero — tagline + brand story paragraph
+  Section 2: "Our Story" — text + image
+  Section 3: "Why Choose Us" — 4 feature cards with icons
+  Section 4: Team (if applicable)
+  Section 5: "Our Values" — brief list
+  Section 6: CTA — "Ready to create magic?" + [Book Now] button → /events
+  
+  All copy is placeholder with clear [REPLACE WITH YOUR CONTENT] markers.
+  No fake testimonials or fake team photos.

@@ -1,0 +1,79 @@
+Build a full-text search system using Supabase's PostgreSQL full-text search.
+
+DATABASE SETUP:
+-- Add search vector columns
+ALTER TABLE products ADD COLUMN search_vector tsvector;
+ALTER TABLE event_categories ADD COLUMN search_vector tsvector;
+
+-- Create GIN indexes
+CREATE INDEX products_search_idx ON products USING GIN(search_vector);
+CREATE INDEX categories_search_idx ON event_categories USING GIN(search_vector);
+
+-- Auto-update triggers
+CREATE OR REPLACE FUNCTION update_products_search_vector()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.search_vector = 
+    setweight(to_tsvector('english', COALESCE(NEW.name, '')), 'A') ||
+    setweight(to_tsvector('english', COALESCE(NEW.description, '')), 'B') ||
+    setweight(to_tsvector('english', array_to_string(NEW.tags, ' ')), 'C');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER products_search_trigger
+BEFORE INSERT OR UPDATE ON products
+FOR EACH ROW EXECUTE FUNCTION update_products_search_vector();
+
+API ROUTE: GET /api/search?q={query}&type={all|products|categories}&page={n}
+
+Server logic:
+  1. Sanitize input: trim, max 100 chars, escape special regex chars
+  2. Create tsquery: plainto_tsquery('english', sanitized_query)
+  3. Execute:
+     SELECT p.*, ec.name as category_name,
+            ts_rank(p.search_vector, query) as rank
+     FROM products p, plainto_tsquery('english', $1) query
+     JOIN event_categories ec ON p.category_id = ec.id
+     WHERE p.search_vector @@ query AND p.is_available = true
+     ORDER BY rank DESC
+     LIMIT 10 OFFSET $2
+
+     SELECT *, ts_rank(search_vector, query) as rank
+     FROM event_categories, plainto_tsquery('english', $1) query
+     WHERE search_vector @@ query AND is_active = true
+     ORDER BY rank DESC
+     LIMIT 3
+
+  4. Return combined results with type labels
+
+SEARCH RESULTS PAGE (/search?q={query}):
+  - "Results for '{query}'" heading
+  - Count: "Found X packages and Y categories"
+  - Tabbed view: All | Products | Categories
+  - Products displayed in same ProductGrid with FilterSidebar
+  - If no results: 
+    "No results for '{query}'"
+    Suggestions: show 4 random popular categories
+    Do NOT show fake "did you mean" unless you implement actual 
+    spell correction (pg_trgm similarity)
+  
+  Using pg_trgm for fuzzy matching (typo tolerance):
+  CREATE INDEX products_name_trgm ON products USING GIN(name gin_trgm_ops);
+  
+  If exact search returns 0 results, fallback to:
+  SELECT * FROM products 
+  WHERE similarity(name, $1) > 0.3
+  ORDER BY similarity(name, $1) DESC
+  LIMIT 10
+
+LIVE SEARCH DROPDOWN (in Header):
+  - Debounce: 300ms
+  - Minimum query length: 2 characters
+  - API: GET /api/search/quick?q={query}
+  - Returns: top 3 categories + top 5 products
+  - Each result shows: thumbnail (40x40), name, price or type
+  - Keyboard navigation: arrow keys to move through results, Enter to select
+  - Escape to close
+  - Loading skeleton while fetching
+  - "See all results for '{query}'" at the bottom

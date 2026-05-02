@@ -1,0 +1,126 @@
+Build the complete Home Page (app/page.tsx) with the following sections.
+The page uses Next.js App Router — data fetching happens server-side where 
+possible, with client components only where interactivity is needed.
+
+═══════════════════════════════════════════
+SECTION 1 — HERO (3D Interactive)
+═══════════════════════════════════════════
+Using React Three Fiber + @react-three/drei:
+
+Create a full-viewport hero section with:
+- A 3D floating scene containing:
+  · Floating balloons (instanced mesh, ~20 balloons, different colors)
+  · Slow rotation of a central decorative object (e.g., a 3D ribbon/star/flower)
+  · Floating sparkle particles (Points geometry with custom shader)
+  · All objects have subtle idle animation (up-down float, slow rotation)
+  · Mouse parallax: objects shift slightly based on cursor position (useFrame)
+- Overlaid HTML (via @react-three/drei Html or absolute positioning):
+  · Headline: "Make Every Moment Magical" (large, bold, gradient text)
+  · Subheadline: "Premium decoration & event planning for every celebration"
+  · CTA buttons: [Explore Events] → scrolls to categories section
+                 [View Gallery]   → navigates to /gallery
+- Background: deep gradient (dark navy to rich purple)
+- The 3D canvas is the background; text is layered on top via CSS
+- On mobile: disable heavy 3D, replace with a CSS animated gradient + 
+  floating emoji elements (performance-first)
+- Use React.Suspense with a branded loading screen
+
+═══════════════════════════════════════════
+SECTION 2 — EVENT CATEGORIES GRID
+═══════════════════════════════════════════
+Display all 15 event categories as animated cards.
+Data fetched from Supabase: SELECT * FROM event_categories WHERE is_active = true
+ORDER BY display_order.
+
+Card design:
+- Aspect ratio 4:3, rounded corners (16px), overflow hidden
+- Background: the category's cover_image_url as a full bleed image
+- Gradient overlay (bottom 60%): transparent → black/80%
+- Category name: bottom-left, white, bold, 18px
+- Hover (desktop): 
+  · Card lifts (translateY -8px, box-shadow deepens)
+  · Image scales to 110% (CSS transform, overflow hidden)
+  · A "Explore →" text fades in at the bottom
+  · Duration: 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)
+- On click: navigate to /events/{category.slug}
+
+Grid layout:
+- Desktop: CSS Grid, 5 columns × 3 rows = 15 cards
+- Tablet: 3 columns
+- Mobile: 2 columns
+
+Entrance animation (Framer Motion):
+- Cards animate in using staggerChildren (0.05s stagger)
+- Each card: initial {opacity: 0, y: 40} → animate {opacity: 1, y: 0}
+- Trigger: whileInView (once: true, margin: "-100px")
+
+Section header:
+- "Celebrate Every Occasion" (h2, centered)
+- Subtitle: "From intimate gatherings to grand celebrations"
+
+═══════════════════════════════════════════
+SECTION 3 — HOW IT WORKS
+═══════════════════════════════════════════
+3-step animated process:
+Step 1: Choose Your Event (icon: calendar)
+Step 2: Pick a Package (icon: gift box)  
+Step 3: We Handle Everything (icon: sparkles)
+
+Design: horizontal stepper on desktop, vertical on mobile.
+Each step card: number badge, icon, title, description.
+Animation: draw-in connector line between steps as user scrolls into view
+(SVG stroke-dashoffset animation via Framer Motion).
+
+═══════════════════════════════════════════
+SECTION 4 — FEATURED PACKAGES
+═══════════════════════════════════════════
+Horizontal scroll carousel (Embla Carousel or Swiper) showing 8 featured 
+products across categories. Fetch from:
+SELECT p.*, ec.name as category_name 
+FROM products p
+JOIN event_categories ec ON p.category_id = ec.id
+WHERE p.is_available = true
+ORDER BY RANDOM() LIMIT 8
+
+Each card: same ProductCard component used in category pages (see Prompt 6).
+Heading: "Popular Packages"
+CTA: "View All" → /events (shows all categories)
+
+═══════════════════════════════════════════
+SECTION 5 — STATS COUNTER
+═══════════════════════════════════════════
+Animated number counters that trigger when scrolled into view:
+- 500+ Events Decorated
+- 50+ Unique Packages
+- 15 Event Categories
+- 4.9★ Average Rating (only shown if real reviews exist in DB; 
+  fetch from: SELECT AVG(rating) FROM reviews)
+
+Use CountUp.js or a custom useCountUp hook.
+Background: branded gradient section.
+
+═══════════════════════════════════════════
+SECTION 6 — TESTIMONIALS
+═══════════════════════════════════════════
+Fetch real reviews from database:
+SELECT r.*, p.full_name, p.avatar_url 
+FROM reviews r
+JOIN profiles p ON r.user_id = p.id
+WHERE r.rating >= 4
+ORDER BY r.created_at DESC LIMIT 6
+
+Auto-playing carousel (3s interval, pause on hover).
+Each card: avatar, name, rating stars (exact count, no fabrication), 
+review text, event category badge.
+IMPORTANT: If no reviews exist in the database, this section is hidden entirely.
+Do NOT show placeholder/fake reviews under any circumstance.
+
+═══════════════════════════════════════════
+SECTION 7 — INSTAGRAM-STYLE GALLERY PREVIEW
+═══════════════════════════════════════════
+Masonry grid of 9 featured gallery images.
+Fetch: SELECT * FROM gallery_items WHERE is_featured = true LIMIT 9
+On hover: image brightens slightly, an overlay with category name appears.
+Click: opens lightbox (use yet-another-react-lightbox).
+"See Full Gallery →" link at the bottom → /gallery
+If fewer than 9 featured images exist, show however many are available.

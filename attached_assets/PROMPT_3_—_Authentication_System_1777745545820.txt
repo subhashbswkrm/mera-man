@@ -1,0 +1,53 @@
+Implement a complete authentication system using NextAuth.js v5 with the 
+following specifications:
+
+PROVIDERS:
+1. Google OAuth
+   - Scopes: email, profile
+   - On first login: auto-create profile row in public.profiles
+   - Callback: sync Google avatar_url and full_name to profile
+
+2. Phone Number (OTP)
+   - Use Twilio Verify API for OTP SMS delivery
+   - Flow: Enter phone → receive 6-digit OTP → verify → logged in
+   - On first login: create profile, prompt user to enter name
+   - Store phone as primary identifier in profiles table
+
+SESSION STRATEGY: JWT (stored in secure httpOnly cookie)
+SESSION DATA: { id, email, name, avatar_url, phone }
+
+MIDDLEWARE (middleware.ts):
+- Protect these routes (redirect to /auth/login if not authenticated):
+  /profile/*
+  /cart
+  /checkout/*
+  /orders/*
+- Pass through all other routes publicly
+
+AUTH PAGES (/app/auth/login):
+- Glassmorphism card design, centered on an animated gradient background
+- "Continue with Google" button (branded correctly per Google guidelines)
+- Divider: "or"  
+- Phone number input with country code selector (+91 default)
+- "Send OTP" button → transforms into OTP input field with 60s countdown
+- "Verify & Login" button
+- Toggle: "New here? Create an account" (same page, minor form difference)
+- After successful auth: redirect to the page the user was trying to access,
+  or to homepage if direct login
+
+ACCOUNT CREATION (first-time users):
+- After Google: show a modal to confirm/edit display name
+- After Phone OTP: show a form for full_name and optional email
+- Trigger: insert into public.profiles
+
+LOGOUT:
+- Clear NextAuth session
+- Clear Zustand cart/wishlist state
+- Redirect to homepage
+
+SECURITY:
+- CSRF protection on all auth routes (built into NextAuth)
+- Rate limiting on OTP requests: max 3 per phone per 10 minutes
+  (implement via Upstash Redis + @upstash/ratelimit on Vercel Edge)
+- OTP expiry: 10 minutes
+- All auth API routes validate origin header

@@ -1,0 +1,52 @@
+Build a protected admin dashboard at /admin/* (separate from user-facing site).
+
+ADMIN AUTH:
+  - Separate role: add column `role TEXT DEFAULT 'user'` to profiles
+  - Admin role: 'admin'
+  - Middleware: if user.role !== 'admin' → redirect to homepage
+  - Admin accounts assigned manually in Supabase (never via API)
+
+ADMIN PAGES:
+  /admin — Dashboard with stats:
+    - Total orders (today / this week / this month)
+    - Revenue (calculated from completed orders only)
+    - New users (this week)
+    - Pending orders count
+    All fetched from DB in real time — no cached/fake numbers
+
+  /admin/orders — Order management:
+    - Table: order number, customer, items, total, status, date
+    - Filter by status, date range
+    - Click order → view full detail
+    - Update status dropdown: pending → confirmed → in_progress → completed
+    - On status update:
+        INSERT into order_tracking with timestamp
+        INSERT into notifications for the user
+        Send email/SMS to user
+    - Process refund button (for cancelled orders)
+      Calls Razorpay Refunds API, updates payment_status = 'refunded'
+
+  /admin/products — Product management:
+    - Table with all products + edit/delete
+    - [+ Add Product] → form:
+        Category (dropdown), Name, Description, Price, Discounted Price,
+        Images (multi-upload to Supabase Storage), Tags, Includes, 
+        Duration, Stock, Available toggle
+    - Edit → same form pre-filled
+    - Delete → soft delete (is_available = false) unless explicitly 
+      hard deleted
+
+  /admin/categories — Category management:
+    - Edit category name, description, cover image, display order
+
+  /admin/gallery — Gallery management:
+    - Upload images, assign to category, set featured, reorder
+
+  /admin/coupons — Coupon management:
+    - Create/edit/deactivate coupons
+    - View usage stats per coupon
+
+  /admin/reviews — Review moderation:
+    - List all reviews
+    - Approve / flag / delete
+    - Cannot edit review content (admin cannot alter user-submitted ratings)

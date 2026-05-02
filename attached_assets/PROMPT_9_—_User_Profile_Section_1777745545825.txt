@@ -1,0 +1,153 @@
+Build the complete profile section. All data comes from the authenticated 
+user's account — never display anything that doesn't belong to this user.
+Use the user's id from the session to scope ALL database queries.
+
+PROFILE LAYOUT:
+- Sidebar navigation on desktop, tab bar on mobile
+- Tabs: Profile | Orders | Wishlist | Addresses | Notifications
+
+━━━━━━━━━━━━━━━━━━━━━━
+/profile (Your Profile)
+━━━━━━━━━━━━━━━━━━━━━━
+Fetch: SELECT * FROM profiles WHERE id = session.user.id
+
+Display:
+- Avatar (circular, 100px) with "Change Photo" button
+  → uploads to Supabase Storage, updates profiles.avatar_url
+- Full Name (editable inline)
+- Email (display only if from Google; editable if phone-only user)
+- Phone (display only if from phone auth; editable if Google-only user)
+- Member Since: profiles.created_at (formatted)
+- [Save Changes] button → PUT /api/profile
+  Server validates: name not empty, valid phone format if provided
+  Show success toast on save
+
+━━━━━━━━━━━━━━━━━━━━━━
+/profile/orders
+━━━━━━━━━━━━━━━━━━━━━━
+Fetch: 
+SELECT o.*, 
+  array_agg(
+    json_build_object('name', oi.product_name, 'image', oi.product_image,
+                      'price', oi.unit_price, 'qty', oi.quantity)
+  ) as items
+FROM orders o
+JOIN order_items oi ON o.id = oi.order_id
+WHERE o.user_id = session.user.id
+ORDER BY o.created_at DESC
+
+Display all orders; if no orders: illustration + "No orders yet" + [Browse Events]
+
+ORDER CARD:
+┌──────────────────────────────────────────────┐
+│ Order #EVT-2024-001234          [Confirmed ✓] │
+│ Placed: May 2, 2025                          │
+├──────────────────────────────────────────────┤
+│ [Img] Birthday Party Deluxe Package          │
+│       ₹3,499 × 1                            │
+├──────────────────────────────────────────────┤
+│ Total: ₹3,499         [View Details] [Track] │
+└──────────────────────────────────────────────┘
+
+Status badge colors:
+  pending      → yellow
+  confirmed    → blue
+  in_progress  → orange
+  completed    → green
+  cancelled    → red
+  refunded     → gray
+
+ORDER DETAIL PAGE (/profile/orders/[id]):
+  All order information: items, pricing, address, payment details
+  
+  ORDER TRACKING TIMELINE:
+  Fetch: SELECT * FROM order_tracking WHERE order_id = ? ORDER BY timestamp
+  Display as a vertical timeline:
+  
+  ● Order Placed          [timestamp]
+  ● Payment Confirmed     [timestamp]  
+  ● Team Assigned         [timestamp]  (if this row exists)
+  ● Decoration In Progress [timestamp] (if this row exists)
+  ○ Event Completed       (upcoming — greyed out)
+  
+  IMPORTANT: Only show tracking steps that exist in order_tracking table.
+  Never fabricate or pre-populate tracking steps.
+
+  Cancel Order button:
+  - Visible if status is 'pending' or 'confirmed'
+  - Confirms with a modal: "Are you sure you want to cancel?"
+  - Calls PUT /api/orders/{id}/cancel
+
+  Rate Products button:
+  - Visible only when status = 'completed'
+  - Navigates to the product review form
+
+━━━━━━━━━━━━━━━━━━━━━━
+/profile/wishlist
+━━━━━━━━━━━━━━━━━━━━━━
+Fetch:
+SELECT w.*, p.*, ec.name as category_name
+FROM wishlist_items w
+JOIN products p ON w.product_id = p.id
+JOIN event_categories ec ON p.category_id = ec.id
+WHERE w.user_id = session.user.id
+ORDER BY w.added_at DESC
+
+Display as a product grid (same ProductCard component, 3 columns)
+Each card has a filled heart icon (remove from wishlist on click)
+Empty state: "Your wishlist is empty" + [Explore Events]
+
+━━━━━━━━━━━━━━━━━━━━━━
+/profile/addresses
+━━━━━━━━━━━━━━━━━━━━━━
+Fetch: SELECT * FROM addresses WHERE user_id = session.user.id ORDER BY is_default DESC
+
+Display as address cards:
+┌─────────────────────────────────┐
+│ 🏠 Home                 [Default]│
+│ 123 MG Road, Flat 4B            │
+│ Bangalore, Karnataka 560001     │
+│                                 │
+│ [Edit]  [Delete]  [Set Default] │
+└─────────────────────────────────┘
+
+[+ Add New Address] button → opens modal with form:
+  Fields: Label (text), Full Address, City, State, Pincode
+  Validation: Zod schema, pincode must be 6 digits
+  POST /api/addresses → inserts into DB
+  
+Edit → opens same modal pre-filled → PUT /api/addresses/{id}
+Delete → confirmation dialog → DELETE /api/addresses/{id}
+Set Default → sets is_default=true for this, false for all others
+
+Max 10 saved addresses per user (server enforced).
+Auto-save: when an order is placed with a new address, it is 
+automatically saved to this list (if not already present, checked by 
+matching full_address + pincode).
+
+━━━━━━━━━━━━━━━━━━━━━━
+/profile/notifications
+━━━━━━━━━━━━━━━━━━━━━━
+Fetch: SELECT * FROM notifications WHERE user_id = session.user.id 
+       ORDER BY created_at DESC LIMIT 50
+
+On page load: UPDATE notifications SET is_read = true 
+              WHERE user_id = ? AND is_read = false
+              (mark all as read)
+
+Display as a list:
+  Unread: highlighted background + bold text
+  Read: normal styling
+  
+  Each item:
+  [Icon based on type] | [Title] | [timestamp]
+                         [Body text]
+                         [link arrow if link exists]
+
+  Type icons:
+    order   → 📦
+    promo   → 🏷️
+    system  → ℹ️
+    review  → ⭐
+
+Empty state: "No notifications" (simple, no fake content)

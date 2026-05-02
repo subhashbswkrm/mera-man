@@ -1,0 +1,11 @@
+Frontend:    Next.js 14 (App Router) + TypeScript
+Styling:     Tailwind CSS + Framer Motion + Three.js / React Three Fiber
+Backend:     Next.js API Routes (serverless)
+Database:    Supabase (PostgreSQL) — real-time capable
+Auth:        NextAuth.js v5 → Google OAuth + Phone (OTP via Twilio/Firebase)
+Payments:    Razorpay (India-first) with webhook verification
+Storage:     Supabase Storage (product images, gallery)
+Hosting:     Vercel (with edge functions)
+Search:      Supabase full-text search (pg_trgm + to_tsvector)
+Email:       Resend (transactional emails)
+SMS:         Twilio (OTP + order updates)

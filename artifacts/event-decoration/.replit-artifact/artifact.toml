@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Event Decoration & Planning"
+version = "1.0.0"
+id = "artifacts/event-decoration"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19860
+
+[services.development]
+run = "pnpm --filter @workspace/event-decoration run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/event-decoration", "run", "build" ]
+publicDir = "artifacts/event-decoration/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19860"
+BASE_PATH = "/"

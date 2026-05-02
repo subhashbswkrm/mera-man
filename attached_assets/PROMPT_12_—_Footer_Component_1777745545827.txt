@@ -1,0 +1,51 @@
+Build a comprehensive Footer (components/layout/Footer.tsx).
+Fixed at the bottom; part of the root layout (visible on all pages).
+
+LAYOUT (4 columns on desktop, 2 on tablet, 1 stacked on mobile):
+
+Column 1: Brand
+  - Logo
+  - Tagline
+  - Brief description (2 lines)
+  - Social media icons: Instagram, Facebook, YouTube, Pinterest
+    Each links to real profile URLs (use env vars: NEXT_PUBLIC_INSTAGRAM_URL etc.)
+
+Column 2: Quick Links
+  - Home
+  - Gallery
+  - About Us
+  - Contact
+  - Blog (optional, future)
+  - Careers (optional, future)
+
+Column 3: Event Categories (first 8)
+  - Birthdays
+  - Anniversaries
+  - Weddings
+  - Engagement
+  - Baby Shower
+  - Haldi Ceremony
+  - Mehendi Ceremony
+  - All Events →
+
+Column 4: Support
+  - FAQ
+  - Cancellation Policy
+  - Refund Policy  
+  - Terms of Service
+  - Privacy Policy
+
+Bottom bar (full width):
+  Left: "© 2025 {Brand Name}. All rights reserved."
+  Right: Payment icons: Visa, Mastercard, UPI, RuPay, Razorpay
+
+DESIGN:
+  - Dark background (matches brand dark color)
+  - Light text
+  - Subtle divider between main footer and bottom bar
+  - Links: hover state with underline or color change
+  - Social icons: circle background, hover lifts + color change
+
+Legal pages (/terms, /privacy, /refund-policy, /cancellation-policy):
+  Create basic template pages with clear [REPLACE WITH YOUR LEGAL TEXT] 
+  markers. Never fabricate legal text.

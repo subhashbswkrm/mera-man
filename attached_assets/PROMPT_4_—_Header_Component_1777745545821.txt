@@ -1,0 +1,101 @@
+Build a fully functional, responsive Header component (components/layout/Header.tsx)
+that is FIXED at the top of every page (z-index: 50).
+The Header must NEVER re-mount during navigation — it lives in the root layout.
+
+VISUAL DESIGN:
+- Background: white with subtle drop shadow on scroll (use IntersectionObserver)
+- Height: 70px desktop, 60px mobile
+- Logo: left-aligned, custom SVG or image, links to "/"
+- On scroll past 10px: add a frosted glass backdrop-filter effect
+
+LAYOUT (left to right):
+[Logo] ←→ [Search Bar] ←→ [Nav Links] ←→ [Auth/Profile] [Cart Icon]
+
+SEARCH BAR:
+- Centered, expandable input (collapses to icon on mobile)
+- Placeholder: "Search decorations, events, packages..."
+- On input change (debounced 300ms): call /api/search?q={query}
+- Show a floating dropdown with live results grouped by:
+  · Event Categories (max 3)
+  · Products/Packages (max 5)
+  · Each result shows thumbnail, name, price
+- Pressing Enter or clicking "See all results" navigates to /search?q={query}
+- Clicking a result navigates directly to that product/category
+- Close dropdown on outside click or Escape key
+
+NAVIGATION LINKS:
+- "Home" → links to "/"
+- "Events" → MEGA DROPDOWN (not a simple dropdown):
+  Display as a two-column panel:
+  Left column header: "Browse by Event"
+  Links (in this exact order):
+    Anniversaries         → /events/anniversaries
+    Annaprashan           → /events/annaprashan
+    Baby Born / Naamkaran → /events/naamkaran
+    Baby Shower (Godh Bharai) → /events/baby-shower
+    Birthdays             → /events/birthdays
+    Diwali / Dhanteras    → /events/diwali-dhanteras
+    Engagement            → /events/engagement
+    Haldi Ceremony        → /events/haldi
+    Janmashtami           → /events/janmashtami
+    Mehendi Ceremony      → /events/mehendi
+    New Year's Eve        → /events/new-years-eve
+    Office / Shop Inaugurations → /events/inauguration
+    Reception             → /events/reception
+    Surprise Proposals    → /events/proposals
+    Wedding Ceremony      → /events/wedding
+  Right column: A featured/promotional card (image + text + CTA button)
+  The mega dropdown opens on hover (desktop) and on tap (mobile)
+
+- "Gallery" → /gallery
+- "Contact" → /contact  
+- "About"   → /about
+
+AUTH / PROFILE SECTION (conditional rendering):
+Condition: check useSession() from NextAuth
+
+IF NOT LOGGED IN:
+  Show two buttons:
+  [Login] (outline style) → opens auth modal or navigates to /auth/login
+  [Sign Up] (filled, primary color) → /auth/signup
+
+IF LOGGED IN:
+  Show Avatar (circular, from profile.avatar_url or initials fallback)
+  On click → dropdown menu:
+    - User's name + email at top (non-clickable header)
+    - Divider
+    - "Your Profile"  → /profile
+    - "Orders"        → /profile/orders
+    - "Wishlist"      → /profile/wishlist
+    - "Saved Addresses" → /profile/addresses
+    - "Notifications" → /profile/notifications 
+      · Show unread count badge (red dot) if notifications exist
+    - Divider
+    - "Logout" (red text) → calls signOut(), clears state
+
+CART ICON:
+- Shopping bag SVG icon
+- Badge showing item count from Zustand cart store
+- Badge is invisible when count = 0
+- Links to /cart
+- Cart count syncs with database on login (merge local + server cart)
+
+MOBILE (< 768px):
+- Hamburger menu icon (right side)
+- Logo centered
+- Cart icon visible always
+- Hamburger opens a full-height slide-in drawer from the right:
+  · All navigation links as an accordion (Events expands to show sub-items)
+  · Auth section at the bottom
+  · Search bar at the top of the drawer
+- Overlay backdrop when drawer is open (click to close)
+
+ACTIVE STATES:
+- Current route link gets an underline accent in primary color
+- Use usePathname() from next/navigation
+
+ANIMATIONS:
+- Dropdown/mega-menu: fade in + slide down (Framer Motion, 150ms ease-out)
+- Mobile drawer: slide in from right (300ms spring)
+- Cart badge: scale bounce on item add
+- Search dropdown: fade in (100ms)

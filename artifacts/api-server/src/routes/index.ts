@@ -1,0 +1,40 @@
+import { Router, type IRouter } from "express";
+import healthRouter from "./health";
+import categoriesRouter from "./categories";
+import productsRouter from "./products";
+import cartRouter from "./cart";
+import wishlistRouter from "./wishlist";
+import reviewsRouter from "./reviews";
+import profileRouter from "./profile";
+import addressesRouter from "./addresses";
+import notificationsRouter from "./notifications";
+import searchRouter from "./search";
+import galleryRouter from "./gallery";
+import couponsRouter from "./coupons";
+import contactRouter from "./contact";
+import statsRouter from "./stats";
+import ordersRouter from "./orders";
+import adminRouter from "./admin";
+import authRouter from "./auth";
+
+const router: IRouter = Router();
+
+router.use(healthRouter);
+router.use(categoriesRouter);
+router.use(productsRouter);
+router.use(cartRouter);
+router.use(wishlistRouter);
+router.use(reviewsRouter);
+router.use(profileRouter);
+router.use(addressesRouter);
+router.use(notificationsRouter);
+router.use(searchRouter);
+router.use(galleryRouter);
+router.use(couponsRouter);
+router.use(contactRouter);
+router.use(statsRouter);
+router.use(ordersRouter);
+router.use(adminRouter);
+router.use(authRouter);
+
+export default router;
